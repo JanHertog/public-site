@@ -1,12 +1,5 @@
-import Link from "next/link";
+import PizzaBuilder from "./PizzaBuilder";
 
 export default function PizzaBestellen() {
-  return (
-    <>
-      <h1>Pizza bestellen</h1>
-      <div>
-        Back to <Link href="/">Home</Link>
-      </div>
-    </>
-  );
+  return <PizzaBuilder />;
 }

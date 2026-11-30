@@ -1,0 +1,407 @@
+.page {
+  min-height: 100dvh;
+  background-color: #fff6e6;
+  color: #4a2c1a;
+  display: flex;
+  flex-direction: column;
+}
+
+.awning {
+  height: 14px;
+  background: repeating-linear-gradient(
+    90deg,
+    #d94436 0px,
+    #d94436 28px,
+    #fff6e6 28px,
+    #fff6e6 56px
+  );
+  border-bottom: 3px solid #4a2c1a;
+}
+
+.header {
+  text-align: center;
+  padding: 14px 16px 8px;
+}
+
+.title {
+  margin: 0;
+  font-size: clamp(1.5rem, 4vw, 2.2rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #4a2c1a;
+}
+
+.baseNote {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 4px 12px;
+  background-color: #fde4b4;
+  border: 2px solid #4a2c1a;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #5c361f;
+}
+
+.workspace {
+  width: 100%;
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 8px 14px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Sticky pizza stage on mobile so toppings stay visible while picking */
+.pizzaStage {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: linear-gradient(180deg, #fff6e6 84%, rgba(255, 246, 230, 0));
+  padding: 6px 0 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.pizzaSvg {
+  width: min(62vw, 225px);
+  height: auto;
+  display: block;
+  user-select: none;
+}
+
+.pizzaSvg :global(.pizza-topping-layer) {
+  transform-origin: 160px 160px;
+  animation: popIn 160ms cubic-bezier(0.22, 1.25, 0.36, 1) both;
+}
+
+@keyframes popIn {
+  from {
+    opacity: 0;
+    transform: scale(0.84);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.controlsPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.ingredientGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.ingredientCard {
+  position: relative;
+  appearance: none;
+  background-color: #fffdf8;
+  border: 2.5px solid #4a2c1a;
+  border-radius: 16px;
+  box-shadow: 0 4px 0 #d5b895;
+  padding: 10px 6px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+  color: #4a2c1a;
+  font-family: inherit;
+  transition: transform 80ms ease, box-shadow 80ms ease, background-color 120ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ingredientCard:hover {
+  background-color: #fff6df;
+}
+
+.ingredientCard:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 #d5b895;
+}
+
+.ingredientCardSelected {
+  background-color: #e6f4ea;
+  border-color: #2e7d32;
+  box-shadow: 0 4px 0 #81c784;
+}
+
+.ingredientCardSelected:hover {
+  background-color: #dcf0e1;
+}
+
+.ingredientCardSelected:active {
+  box-shadow: 0 2px 0 #81c784;
+}
+
+.checkBadge {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background-color: #2e7d32;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.75rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.ingredientIcon {
+  width: 46px;
+  height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ingredientIcon svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.ingredientLabel {
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+  word-break: break-word;
+}
+
+.orderBox {
+  background-color: #fffdf8;
+  border: 2.5px solid #4a2c1a;
+  border-radius: 18px;
+  box-shadow: 0 4px 0 #d5b895;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.nameField {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.nameLabel {
+  font-size: 0.92rem;
+  font-weight: 800;
+}
+
+.nameInput {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 14px;
+  font-size: 1rem;
+  font-family: inherit;
+  font-weight: 600;
+  color: #4a2c1a;
+  background-color: #fff9ee;
+  border: 2.5px solid #4a2c1a;
+  border-radius: 12px;
+  outline: none;
+}
+
+.nameInput:focus {
+  background-color: #ffffff;
+  border-color: #d94436;
+}
+
+.nameError {
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #c62828;
+}
+
+.actionRow {
+  display: flex;
+  gap: 10px;
+}
+
+.resetButton,
+.submitButton {
+  appearance: none;
+  border: 2.5px solid #4a2c1a;
+  border-radius: 14px;
+  padding: 12px 14px;
+  font-family: inherit;
+  font-size: 0.98rem;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  transition: transform 80ms ease, box-shadow 80ms ease, opacity 120ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.resetButton {
+  background-color: #f6e7cf;
+  color: #4a2c1a;
+  box-shadow: 0 4px 0 #c9ae89;
+  flex: 0 0 auto;
+}
+
+.resetButton:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.resetButton:not(:disabled):active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 #c9ae89;
+}
+
+.submitButton {
+  background-color: #d94436;
+  color: #ffffff;
+  box-shadow: 0 4px 0 #94261c;
+  flex: 1 1 auto;
+}
+
+.submitButton:hover {
+  background-color: #e04d3f;
+}
+
+.submitButton:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 #94261c;
+}
+
+/* Confirmation modal */
+.modalBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background-color: rgba(45, 24, 12, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.modalCard {
+  width: 100%;
+  max-width: 400px;
+  background-color: #fff9ee;
+  border: 3px solid #4a2c1a;
+  border-radius: 22px;
+  box-shadow: 0 8px 0 #4a2c1a;
+  padding: 20px 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+}
+
+.modalTitle {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 800;
+}
+
+.modalSubtitle {
+  margin: 0;
+  font-size: 0.92rem;
+  color: #6b442a;
+  font-weight: 600;
+}
+
+.modalPizza {
+  width: 175px;
+  height: auto;
+}
+
+.summaryList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.summaryChip {
+  background-color: #fde4b4;
+  border: 2px solid #4a2c1a;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.modalCloseButton {
+  margin-top: 4px;
+  width: 100%;
+  appearance: none;
+  background-color: #2e7d32;
+  color: #ffffff;
+  border: 2.5px solid #4a2c1a;
+  border-radius: 14px;
+  box-shadow: 0 4px 0 #1b5e20;
+  padding: 12px 16px;
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.modalCloseButton:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 #1b5e20;
+}
+
+@media (min-width: 840px) {
+  .workspace {
+    display: grid;
+    grid-template-columns: minmax(320px, 1fr) minmax(380px, 1.15fr);
+    align-items: start;
+    gap: 28px;
+    padding: 16px 24px 40px;
+  }
+
+  .pizzaStage {
+    position: sticky;
+    top: 20px;
+    background: none;
+    padding: 8px 0;
+  }
+
+  .pizzaSvg {
+    width: min(100%, 400px);
+  }
+
+  .ingredientGrid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .ingredientIcon {
+    width: 52px;
+    height: 52px;
+  }
+
+  .ingredientLabel {
+    font-size: 0.82rem;
+  }
+}
