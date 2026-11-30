@@ -2,12 +2,32 @@ import { INGREDIENTS, type IngredientId } from "./ingredients";
 
 interface PizzaSvgProps {
   selectedIds: IngredientId[];
+  extraCheeseLayers?: number;
   className?: string;
 }
 
 const ORDERED_INGREDIENTS = [...INGREDIENTS].sort(
   (a, b) => a.layerOrder - b.layerOrder
 );
+
+const SHREDS_PER_EXTRA_LAYER = 14;
+const GOLDEN_ANGLE = 2.3999632;
+
+function getExtraCheeseLayerShreds(layerIndex: number) {
+  const start = layerIndex * SHREDS_PER_EXTRA_LAYER;
+  return Array.from({ length: SHREDS_PER_EXTRA_LAYER }, (_, offset) => {
+    const idx = start + offset;
+    const angle = idx * GOLDEN_ANGLE;
+    const radius = 12 + ((idx * 37) % 85);
+    return {
+      x: Number((160 + Math.cos(angle) * radius).toFixed(1)),
+      y: Number((160 + Math.sin(angle) * radius).toFixed(1)),
+      w: 17 + (idx % 4),
+      r: ((idx * 53) % 180) - 90,
+      light: idx % 2 === 0,
+    };
+  });
+}
 
 const BASE_CHEESE_SHREDS = [
   { x: 156, y: 68, w: 18, r: 18 },
@@ -46,7 +66,11 @@ const BASE_CHEESE_SHREDS = [
   { x: 162, y: 208, w: 16, r: -45 },
 ];
 
-export default function PizzaSvg({ selectedIds, className }: PizzaSvgProps) {
+export default function PizzaSvg({
+  selectedIds,
+  extraCheeseLayers = 0,
+  className,
+}: PizzaSvgProps) {
   const selectedSet = new Set(selectedIds);
 
   return (
@@ -133,6 +157,29 @@ export default function PizzaSvg({ selectedIds, className }: PizzaSvgProps) {
           </g>
         ) : null
       )}
+
+      {/* Hold-added extra-extra cheese on top of everything else (even sauces) */}
+      {Array.from({ length: extraCheeseLayers }, (_, layerIdx) => (
+        <g
+          key={`extra-extra-cheese-${layerIdx}`}
+          className="pizza-topping-layer"
+        >
+          {getExtraCheeseLayerShreds(layerIdx).map((shred, shredIdx) => (
+            <rect
+              key={shredIdx}
+              x={shred.x - shred.w / 2}
+              y={shred.y - 3}
+              width={shred.w}
+              height="6"
+              rx="3"
+              fill={shred.light ? "#FFF7CC" : "#FFD54F"}
+              stroke="#D69C24"
+              strokeWidth="1.5"
+              transform={`rotate(${shred.r}, ${shred.x}, ${shred.y})`}
+            />
+          ))}
+        </g>
+      ))}
     </svg>
   );
 }

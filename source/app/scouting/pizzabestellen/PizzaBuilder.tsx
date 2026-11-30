@@ -5,9 +5,13 @@ import { INGREDIENTS, type IngredientId } from "./ingredients";
 import PizzaSvg from "./PizzaSvg";
 import styles from "./page.module.css";
 
+const EXTRA_CHEESE_HOLD_MS = 500;
+const MAX_EXTRA_CHEESE_LAYERS = 20;
+
 export interface PizzaOrder {
   name: string;
   toppings: IngredientId[];
+  extraCheeseLayers: number;
 }
 
 /**
@@ -19,10 +23,24 @@ function submitPizzaOrder(order: PizzaOrder) {
 
 export default function PizzaBuilder() {
   const [selectedToppings, setSelectedToppings] = useState<IngredientId[]>([]);
+  const [extraCheeseLayers, setExtraCheeseLayers] = useState(0);
   const [customerName, setCustomerName] = useState("");
   const [nameError, setNameError] = useState(false);
   const [submittedOrder, setSubmittedOrder] = useState<PizzaOrder | null>(null);
   const nameInputRef = useRef<HTMLInputElement>(null);
+  const cheeseIntervalRef = useRef<number | null>(null);
+  const didHoldCheeseRef = useRef(false);
+
+  function stopCheeseHold() {
+    if (cheeseIntervalRef.current !== null) {
+      window.clearInterval(cheeseIntervalRef.current);
+      cheeseIntervalRef.current = null;
+    }
+  }
+
+  useEffect(() => {
+    return () => stopCheeseHold();
+  }, []);
 
   useEffect(() => {
     if (!submittedOrder) return;
@@ -36,14 +54,42 @@ export default function PizzaBuilder() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [submittedOrder]);
 
-  function toggleTopping(id: IngredientId) {
-    setSelectedToppings((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
+  function startCheeseHold(event: React.PointerEvent<HTMLButtonElement>) {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+
+    stopCheeseHold();
+    didHoldCheeseRef.current = false;
+
+    cheeseIntervalRef.current = window.setInterval(() => {
+      didHoldCheeseRef.current = true;
+      setSelectedToppings((prev) =>
+        prev.includes("extra-kaas") ? prev : [...prev, "extra-kaas"]
+      );
+      setExtraCheeseLayers((prev) =>
+        Math.min(prev + 1, MAX_EXTRA_CHEESE_LAYERS)
+      );
+    }, EXTRA_CHEESE_HOLD_MS);
+  }
+
+  function handleIngredientClick(id: IngredientId) {
+    if (id === "extra-kaas" && didHoldCheeseRef.current) {
+      didHoldCheeseRef.current = false;
+      return;
+    }
+
+    setSelectedToppings((prev) => {
+      const exists = prev.includes(id);
+      if (id === "extra-kaas" && exists) {
+        setExtraCheeseLayers(0);
+      }
+      return exists ? prev.filter((item) => item !== id) : [...prev, id];
+    });
   }
 
   function handleReset() {
+    stopCheeseHold();
     setSelectedToppings([]);
+    setExtraCheeseLayers(0);
   }
 
   function handleSubmit(event: React.FormEvent) {
@@ -59,6 +105,7 @@ export default function PizzaBuilder() {
     const order: PizzaOrder = {
       name: trimmedName,
       toppings: selectedToppings,
+      extraCheeseLayers,
     };
     submitPizzaOrder(order);
     setSubmittedOrder(order);
@@ -83,6 +130,7 @@ export default function PizzaBuilder() {
         <section className={styles.pizzaStage} aria-label="Pizzavoorbeeld">
           <PizzaSvg
             selectedIds={selectedToppings}
+            extraCheeseLayers={extraCheeseLayers}
             className={styles.pizzaSvg}
           />
         </section>
@@ -91,19 +139,29 @@ export default function PizzaBuilder() {
           <div className={styles.ingredientGrid}>
             {INGREDIENTS.map((ingredient) => {
               const isSelected = selectedToppings.includes(ingredient.id);
+              const isExtraCheese = ingredient.id === "extra-kaas";
               return (
                 <button
                   key={ingredient.id}
                   type="button"
                   aria-pressed={isSelected}
-                  onClick={() => toggleTopping(ingredient.id)}
+                  onClick={() => handleIngredientClick(ingredient.id)}
+                  onPointerDown={isExtraCheese ? startCheeseHold : undefined}
+                  onPointerUp={isExtraCheese ? stopCheeseHold : undefined}
+                  onPointerLeave={isExtraCheese ? stopCheeseHold : undefined}
+                  onPointerCancel={isExtraCheese ? stopCheeseHold : undefined}
+                  onContextMenu={
+                    isExtraCheese ? (e) => e.preventDefault() : undefined
+                  }
                   className={`${styles.ingredientCard} ${
                     isSelected ? styles.ingredientCardSelected : ""
                   }`}
                 >
                   {isSelected && (
                     <span className={styles.checkBadge} aria-hidden="true">
-                      ✓
+                      {isExtraCheese && extraCheeseLayers > 0
+                        ? `✓ +${extraCheeseLayers}`
+                        : "✓"}
                     </span>
                   )}
                   <span className={styles.ingredientIcon}>
@@ -198,6 +256,7 @@ export default function PizzaBuilder() {
 
             <PizzaSvg
               selectedIds={submittedOrder.toppings}
+              extraCheeseLayers={submittedOrder.extraCheeseLayers}
               className={styles.modalPizza}
             />
 
@@ -205,7 +264,10 @@ export default function PizzaBuilder() {
               <li className={styles.summaryChip}>Tomatensaus &amp; basiskaas</li>
               {selectedLabels.map((item) => (
                 <li key={item.id} className={styles.summaryChip}>
-                  {item.label}
+                  {item.id === "extra-kaas" &&
+                  submittedOrder.extraCheeseLayers > 0
+                    ? `${item.label} (+${submittedOrder.extraCheeseLayers}x)`
+                    : item.label}
                 </li>
               ))}
             </ul>
