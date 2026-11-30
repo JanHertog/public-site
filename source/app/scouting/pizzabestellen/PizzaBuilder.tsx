@@ -1,12 +1,17 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import {
+  GOOGLE_FORM_CONFIG,
+  isGoogleFormConfigured,
+} from "./googleFormConfig";
 import { INGREDIENTS, type IngredientId } from "./ingredients";
 import PizzaSvg from "./PizzaSvg";
 import styles from "./page.module.css";
 
 const EXTRA_CHEESE_HOLD_MS = 500;
 const MAX_EXTRA_CHEESE_LAYERS = 20;
+const SESSION_SENT_KEY = "scouting_pizza_last_sent";
 
 export interface PizzaOrder {
   name: string;
@@ -14,11 +19,76 @@ export interface PizzaOrder {
   extraCheeseLayers: number;
 }
 
-/**
- * Placeholder for future submit logic (e.g. Google Form, Formspree, or API).
- */
-function submitPizzaOrder(order: PizzaOrder) {
-  console.info("Pizza bestelling klaar om te versturen:", order);
+interface StoredSubmission {
+  signature: string;
+  name: string;
+}
+
+function getCanonicalToppings(toppings: IngredientId[]): IngredientId[] {
+  const selected = new Set(toppings);
+  return INGREDIENTS.filter((item) => selected.has(item.id)).map(
+    (item) => item.id
+  );
+}
+
+function buildOrderSignature(order: PizzaOrder): string {
+  return JSON.stringify({
+    name: order.name.trim().toLowerCase(),
+    toppings: getCanonicalToppings(order.toppings),
+    extraCheeseLayers: order.extraCheeseLayers,
+  });
+}
+
+function buildOrderSummary(order: PizzaOrder): string {
+  const toppingLabels = INGREDIENTS.filter((item) =>
+    order.toppings.includes(item.id)
+  ).map((item) =>
+    item.id === "extra-kaas" && order.extraCheeseLayers > 0
+      ? `${item.label} (+${order.extraCheeseLayers}x)`
+      : item.label
+  );
+
+  if (toppingLabels.length === 0) {
+    return "Alleen tomatensaus & basiskaas";
+  }
+
+  return `Tomatensaus, basiskaas, ${toppingLabels.join(", ")}`;
+}
+
+async function submitPizzaOrder(order: PizzaOrder): Promise<"sent" | "demo"> {
+  const selectedLabels = INGREDIENTS.filter((item) =>
+    order.toppings.includes(item.id)
+  ).map((item) => item.label);
+  const summary = buildOrderSummary(order);
+
+  if (!isGoogleFormConfigured()) {
+    console.info("Google Form nog niet ingesteld; demo-verzending:", {
+      ...order,
+      selectedLabels,
+      summary,
+    });
+    return "demo";
+  }
+
+  const { actionUrl, fields } = GOOGLE_FORM_CONFIG;
+  const body = new URLSearchParams();
+  body.append(fields.name, order.name);
+  for (const label of selectedLabels) {
+    body.append(fields.ingredients, label);
+  }
+  body.append(fields.extraCheeseLayers, String(order.extraCheeseLayers));
+  body.append(fields.summary, summary);
+
+  await fetch(actionUrl, {
+    method: "POST",
+    mode: "no-cors",
+    headers: {
+      "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
+    },
+    body: body.toString(),
+  });
+
+  return "sent";
 }
 
 export default function PizzaBuilder() {
@@ -26,7 +96,14 @@ export default function PizzaBuilder() {
   const [extraCheeseLayers, setExtraCheeseLayers] = useState(0);
   const [customerName, setCustomerName] = useState("");
   const [nameError, setNameError] = useState(false);
-  const [submittedOrder, setSubmittedOrder] = useState<PizzaOrder | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [lastSent, setLastSent] = useState<StoredSubmission | null>(null);
+  const [modalState, setModalState] = useState<{
+    order: PizzaOrder;
+    mode: "sent" | "demo";
+  } | null>(null);
+
   const nameInputRef = useRef<HTMLInputElement>(null);
   const cheeseIntervalRef = useRef<number | null>(null);
   const didHoldCheeseRef = useRef(false);
@@ -39,20 +116,31 @@ export default function PizzaBuilder() {
   }
 
   useEffect(() => {
+    try {
+      const saved = window.sessionStorage.getItem(SESSION_SENT_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved) as StoredSubmission;
+        if (parsed?.signature && parsed?.name) {
+          setLastSent(parsed);
+        }
+      }
+    } catch {
+      // Ignore storage access errors in restricted browsers.
+    }
     return () => stopCheeseHold();
   }, []);
 
   useEffect(() => {
-    if (!submittedOrder) return;
+    if (!modalState) return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        setSubmittedOrder(null);
+        setModalState(null);
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [submittedOrder]);
+  }, [modalState]);
 
   function startCheeseHold(event: React.PointerEvent<HTMLButtonElement>) {
     if (event.pointerType === "mouse" && event.button !== 0) return;
@@ -77,6 +165,7 @@ export default function PizzaBuilder() {
       return;
     }
 
+    setSubmitError(null);
     setSelectedToppings((prev) => {
       const exists = prev.includes(id);
       if (id === "extra-kaas" && exists) {
@@ -88,12 +177,23 @@ export default function PizzaBuilder() {
 
   function handleReset() {
     stopCheeseHold();
+    setSubmitError(null);
     setSelectedToppings([]);
     setExtraCheeseLayers(0);
   }
 
-  function handleSubmit(event: React.FormEvent) {
+  const currentSignature = buildOrderSignature({
+    name: customerName,
+    toppings: selectedToppings,
+    extraCheeseLayers,
+  });
+  const isDuplicateOfSent =
+    lastSent !== null && lastSent.signature === currentSignature;
+
+  async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
+    if (isSubmitting || isDuplicateOfSent) return;
+
     const trimmedName = customerName.trim();
     if (!trimmedName) {
       setNameError(true);
@@ -102,18 +202,48 @@ export default function PizzaBuilder() {
     }
 
     setNameError(false);
+    setSubmitError(null);
+    setIsSubmitting(true);
+
     const order: PizzaOrder = {
       name: trimmedName,
-      toppings: selectedToppings,
+      toppings: getCanonicalToppings(selectedToppings),
       extraCheeseLayers,
     };
-    submitPizzaOrder(order);
-    setSubmittedOrder(order);
+
+    try {
+      const mode = await submitPizzaOrder(order);
+      const stored: StoredSubmission = {
+        signature: buildOrderSignature(order),
+        name: order.name,
+      };
+      setLastSent(stored);
+      try {
+        window.sessionStorage.setItem(SESSION_SENT_KEY, JSON.stringify(stored));
+      } catch {
+        // Ignore storage errors.
+      }
+      setModalState({ order, mode });
+    } catch {
+      setSubmitError(
+        "Versturen mislukt. Controleer je internetverbinding en probeer het opnieuw."
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   const selectedLabels = INGREDIENTS.filter((item) =>
-    submittedOrder?.toppings.includes(item.id)
+    modalState?.order.toppings.includes(item.id)
   );
+
+  const submitButtonLabel = isSubmitting
+    ? "Bezig met insturen..."
+    : isDuplicateOfSent
+    ? "✓ Verstuurd"
+    : lastSent
+    ? "Aangepaste pizza insturen"
+    : "Pizza insturen";
 
   return (
     <div className={styles.page}>
@@ -187,6 +317,7 @@ export default function PizzaBuilder() {
                 value={customerName}
                 onChange={(e) => {
                   setCustomerName(e.target.value);
+                  setSubmitError(null);
                   if (nameError && e.target.value.trim()) {
                     setNameError(false);
                   }
@@ -202,11 +333,25 @@ export default function PizzaBuilder() {
               )}
             </div>
 
+            {lastSent && (
+              <p className={styles.sentBanner} role="status">
+                {isDuplicateOfSent
+                  ? `✓ Je pizza voor ${lastSent.name} is al verstuurd! Pas iets aan als je een wijziging wilt sturen.`
+                  : `Je hebt al een pizza voor ${lastSent.name} verstuurd. Wil je deze aangepaste pizza toch sturen?`}
+              </p>
+            )}
+
+            {submitError && (
+              <p className={styles.nameError} role="alert">
+                {submitError}
+              </p>
+            )}
+
             <div className={styles.actionRow}>
               <button
                 type="button"
                 onClick={handleReset}
-                disabled={selectedToppings.length === 0}
+                disabled={selectedToppings.length === 0 || isSubmitting}
                 className={styles.resetButton}
               >
                 <svg
@@ -226,15 +371,19 @@ export default function PizzaBuilder() {
                 Opnieuw
               </button>
 
-              <button type="submit" className={styles.submitButton}>
-                Pizza insturen
+              <button
+                type="submit"
+                disabled={isSubmitting || isDuplicateOfSent}
+                className={styles.submitButton}
+              >
+                {submitButtonLabel}
               </button>
             </div>
           </form>
         </section>
       </main>
 
-      {submittedOrder && (
+      {modalState && (
         <div
           className={styles.modalBackdrop}
           role="dialog"
@@ -242,21 +391,23 @@ export default function PizzaBuilder() {
           aria-labelledby="modal-title"
           onClick={(e) => {
             if (e.target === e.currentTarget) {
-              setSubmittedOrder(null);
+              setModalState(null);
             }
           }}
         >
           <div className={styles.modalCard}>
             <h2 id="modal-title" className={styles.modalTitle}>
-              Pizza van {submittedOrder.name}
+              Bedankt, {modalState.order.name}!
             </h2>
             <p className={styles.modalSubtitle}>
-              Je pizza is klaargezet! (Versturen koppelen we later.)
+              {modalState.mode === "sent"
+                ? "Je pizza is verstuurd!"
+                : "Je pizza is klaargezet! (Vul nog de Google Form-gegevens in.)"}
             </p>
 
             <PizzaSvg
-              selectedIds={submittedOrder.toppings}
-              extraCheeseLayers={submittedOrder.extraCheeseLayers}
+              selectedIds={modalState.order.toppings}
+              extraCheeseLayers={modalState.order.extraCheeseLayers}
               className={styles.modalPizza}
             />
 
@@ -265,8 +416,8 @@ export default function PizzaBuilder() {
               {selectedLabels.map((item) => (
                 <li key={item.id} className={styles.summaryChip}>
                   {item.id === "extra-kaas" &&
-                  submittedOrder.extraCheeseLayers > 0
-                    ? `${item.label} (+${submittedOrder.extraCheeseLayers}x)`
+                  modalState.order.extraCheeseLayers > 0
+                    ? `${item.label} (+${modalState.order.extraCheeseLayers}x)`
                     : item.label}
                 </li>
               ))}
@@ -274,10 +425,10 @@ export default function PizzaBuilder() {
 
             <button
               type="button"
-              onClick={() => setSubmittedOrder(null)}
+              onClick={() => setModalState(null)}
               className={styles.modalCloseButton}
             >
-              Nog aanpassen
+              Sluiten
             </button>
           </div>
         </div>
